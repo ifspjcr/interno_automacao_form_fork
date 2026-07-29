@@ -1,0 +1,55 @@
+name: "Solicitar Fork para ifspjcr"
+description: "Preencha este formulário para solicitar a adição de um repositório à organização do IFSP - Campus Jacareí."
+title: "[FORK]: "
+labels: ["fork-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### Solicitação de Fork — Organização IFSP - Campus Jacareí (`ifspjcr`)
+        Preencha o formulário abaixo. Sua solicitação passará por uma revisão manual antes de ser executada.
+
+  - type: input
+    id: email
+    attributes:
+      label: "E-mail Institucional"
+      description: "Informe o seu e-mail institucional do IFSP."
+      placeholder: "ex: usuario@aluno.ifsp.edu.br"
+    validations:
+      required: true
+
+  - type: input
+    id: course
+    attributes:
+      label: "Curso"
+      description: "Informe o nome do seu curso."
+      placeholder: "ex: Análise e Desenvolvimento de Sistemas, Técnico em Informática..."
+    validations:
+      required: true
+
+  - type: input
+    id: class_semester
+    attributes:
+      label: "Turma / Semestre"
+      description: "Informe a sua turma ou o semestre atual."
+      placeholder: "ex: 3º Semestre, 2º ano..."
+    validations:
+      required: true
+
+  - type: input
+    id: repo_target
+    attributes:
+      label: "Repositório de Origem"
+      description: "Informe no formato 'usuario/repositorio' ou cole a URL completa do GitHub."
+      placeholder: "ex: facebook/react ou https://github.com/facebook/react"
+    validations:
+      required: true
+
+  - type: textarea
+    id: reason
+    attributes:
+      label: "Motivo / Justificativa"
+      description: "Descreva brevemente a finalidade deste repositório na organização."
+      placeholder: "Projeto acadêmico, material de aula, pesquisa..."
+    validations:
+      required: false
