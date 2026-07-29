@@ -14,16 +14,19 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const body = context.payload.issue.body;
-            const match = body.match(/### Repositório de Origem\s*\n+([^\n\r]+)/);
-            
+            const body = context.payload.issue.body || '';
+            const urlMatch = body.match(/https?:\/\/github\.com\/([^\s\/]+)\/([^\s\/]+)/);
             let repoTarget = "solicitado";
-            if (match) {
-              let rawInput = match[1].trim();
-              rawInput = rawInput.replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '');
-              const parts = rawInput.split('/').filter(Boolean);
-              if (parts.length >= 2) {
-                repoTarget = `${parts[0]}/${parts[1]}`;
+            
+            if (urlMatch) {
+              repoTarget = `${urlMatch[1]}/${urlMatch[2].replace(/\.git$/, '')}`;
+            } else {
+              const match = body.match(/### Repositório de Origem\s*\n+([^\n\r]+)/);
+              if (match) {
+                const parts = match[1].trim().split('/').filter(Boolean);
+                if (parts.length >= 2) {
+                  repoTarget = `${parts[0]}/${parts[1].replace(/\.git$/, '')}`;
+                }
               }
             }
 
@@ -44,27 +47,34 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const body = context.payload.issue.body;
+            const body = context.payload.issue.body || '';
             
-            // Localiza o campo no formulário da Issue
-            const match = body.match(/### Repositório de Origem\s*\n+([^\n\r]+)/);
-            if (!match) {
-              core.setFailed("Não foi possível localizar o campo de repositório de origem.");
-              return;
+            // Busca URLs do GitHub dentro do corpo da issue
+            const urlMatch = body.match(/https?:\/\/github\.com\/([^\s\/]+)\/([^\s\/]+)/);
+            
+            let owner = '';
+            let repo = '';
+
+            if (urlMatch) {
+              owner = urlMatch[1];
+              repo = urlMatch[2].replace(/\.git$/, '');
+            } else {
+              // Fallback para formato usuario/repositorio
+              const match = body.match(/### Repositório de Origem\s*\n+([^\n\r]+)/);
+              if (match) {
+                const parts = match[1].trim().split('/').filter(Boolean);
+                if (parts.length >= 2) {
+                  owner = parts[0];
+                  repo = parts[1].replace(/\.git$/, '');
+                }
+              }
             }
             
-            let rawInput = match[1].trim();
-            rawInput = rawInput.replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '');
-            const parts = rawInput.split('/').filter(Boolean);
-            
-            if (parts.length < 2) {
-              core.setFailed("Formato inválido. Forneça 'dono/repositorio' ou a URL completa.");
+            if (!owner || !repo) {
+              core.setFailed("Não foi possível identificar o repositório de origem no corpo da issue.");
               return;
             }
-            
-            const owner = parts[0];
-            const repo = parts[1];
-            
+
             core.setOutput("repo_target", `${owner}/${repo}`);
             core.setOutput("owner", owner);
             core.setOutput("repo", repo);
