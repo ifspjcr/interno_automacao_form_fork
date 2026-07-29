@@ -5,14 +5,39 @@ on:
     types: [opened, labeled]
 
 jobs:
-  parse_request:
-    name: "1. Validar e Extrair Dados"
-    if: contains(github.event.issue.labels.*.name, 'fork-request')
+  notificar_recebimento:
+    name: "1. Notificar Recebimento"
+    if: github.event.action == 'opened' && contains(github.event.issue.labels.*.name, 'fork-request')
     runs-on: ubuntu-latest
-    outputs:
-      repo_target: ${{ steps.extract.outputs.repo_target }}
-      owner: ${{ steps.extract.outputs.owner }}
-      repo: ${{ steps.extract.outputs.repo }}
+    steps:
+      - name: Extrair Dados e Comentar
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const body = context.payload.issue.body;
+            const match = body.match(/### Repositório de Origem\s*\n+([^\n\r]+)/);
+            
+            let repoTarget = "solicitado";
+            if (match) {
+              let rawInput = match[1].trim();
+              rawInput = rawInput.replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '');
+              const parts = rawInput.split('/').filter(Boolean);
+              if (parts.length >= 2) {
+                repoTarget = `${parts[0]}/${parts[1]}`;
+              }
+            }
+
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: `👋 Olá! Sua solicitação para realizar o fork de **${repoTarget}** para a organização **ifspjcr** foi recebida.\n\n⏳ **Status:** Aguardando aprovação manual de um administrador.`
+            });
+
+  executar_fork:
+    name: "2. Executar Fork ao Aprovar"
+    if: github.event.action == 'labeled' && github.event.label.name == 'aprovado'
+    runs-on: ubuntu-latest
     steps:
       - name: Extrair Informações da Issue
         id: extract
@@ -21,15 +46,14 @@ jobs:
           script: |
             const body = context.payload.issue.body;
             
-            // Extrai o valor do campo 'Repositório de Origem'
-            const match = body.match(/### Repositório de Origem\s*\n\n([^\n\r]+)/);
+            // Localiza o campo no formulário da Issue
+            const match = body.match(/### Repositório de Origem\s*\n+([^\n\r]+)/);
             if (!match) {
               core.setFailed("Não foi possível localizar o campo de repositório de origem.");
               return;
             }
             
             let rawInput = match[1].trim();
-            // Trata URLs completas limpando o prefixo e sufixo .git
             rawInput = rawInput.replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '');
             const parts = rawInput.split('/').filter(Boolean);
             
@@ -45,29 +69,12 @@ jobs:
             core.setOutput("owner", owner);
             core.setOutput("repo", repo);
 
-      - name: Comentar na Issue
-        uses: actions/github-script@v7
-        with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: `👋 Olá! Sua solicitação para realizar o fork de **${{ steps.extract.outputs.repo_target }}** para a organização **ifspjcr** foi recebida.\n\n⏳ **Status:** Aguardando aprovação manual de um administrador.`
-            });
-
-  approve_and_fork:
-    name: "2. Executar Fork (Requer Aprovação)"
-    needs: parse_request
-    runs-on: ubuntu-latest
-    environment: approval-required
-    steps:
       - name: Criar Fork na Organização ifspjcr
         id: create_fork
         env:
           GH_TOKEN: ${{ secrets.ORG_FORK_TOKEN }}
-          OWNER: ${{ needs.parse_request.outputs.owner }}
-          REPO: ${{ needs.parse_request.outputs.repo }}
+          OWNER: ${{ steps.extract.outputs.owner }}
+          REPO: ${{ steps.extract.outputs.repo }}
         run: |
           echo "Executando fork de $OWNER/$REPO para ifspjcr..."
           
@@ -86,7 +93,7 @@ jobs:
         with:
           script: |
             const forkUrl = "${{ steps.create_fork.outputs.FORK_URL }}";
-            const target = "${{ needs.parse_request.outputs.repo_target }}";
+            const target = "${{ steps.extract.outputs.repo_target }}";
             
             await github.rest.issues.createComment({
               issue_number: context.issue.number,
